@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+#
+# Update the name (aliase) of each device found in the unifi controller based on
+# the DNS reverse resolution.
+#
+# This means, for each device unifi knows about, we do a DNS lookup of the IP
+# address and update the unifi device to the name that is in DNS.
+#
+# Author: Dave Eddy <dave@daveeddy.com>
+# Date: September 03, 2025
+# License: MIT
+
+. ./conf || exit 1
+
+# given an IP address return the name returned (without the trailing .)
+get-name() {
+	local ip=$1
+
+	local name
+	name=$(dig -x "$ip" +short) || return 1
+	[[ -n $name ]] || return 1
+
+	echo "${name%.}"
+}
+
+# given a unifi device id and a name set the name
+update-name() {
+	local id=$1
+	local name=$2
+	echo -n "updating unifi name to $name... "
+
+	local body
+	body=$(jq -n --arg name "$name" '{"name":$name}')
+
+	curl -sSk -b "$COOKIES" -H 'Content-Type: application/json' \
+		-H "X-CSRF-Token: $CSRF_TOKEN" \
+		-H 'X-Requested-With: XMLHttpRequest' \
+		-d "$body" \
+		"$HOST/proxy/network/api/s/$SITE/upd/user/$id" > /dev/null || return 1
+
+	echo done
+}
+
+if ! [[ -f $HEADERS && -f $COOKIES ]]; then
+	echo "both $COOKIES and $HEADERS required - make sure to login" >&2
+	exit 1
+fi
+
+# extract the CSRF token from the headers
+CSRF_TOKEN=
+while IFS=: read -r key value; do
+	if [[ $key == 'x-csrf-token' ]]; then
+		CSRF_TOKEN=${value# }
+		break
+	fi
+done < "$HEADERS"
+if [[ -z $CSRF_TOKEN ]]; then
+	echo "failed to find x-csrf-token in $HEADERS" >&2
+	exit 1
+fi
+
+# we have the cookies and the CSRF token - we can authenticate requests now
+
+# get all devices
+echo -n "pulling all devices from $HOST...  "
+curl -sSk -b "$COOKIES" \
+    "$HOST/proxy/network/api/s/$SITE/stat/sta" -o "$DEVICES" || exit 1
+echo "done: written to $DEVICES"
+
+# loop the devices found
+while read -r id ip name; do
+	# skip records that don't have required fields
+	[[ -n $id && -n $ip ]] || continue
+
+	# get the DNS name
+	echo -n "getting DNS name for $ip... "
+	if name=$(get-name "$ip"); then
+		echo "$name"
+	else
+		echo "failed, skipping"
+		continue
+	fi
+
+	# set the name in unifi
+	update-name "$id" "$name" || continue
+
+	# sleep a bit here so we don't overwhelm the server
+	echo '-------'
+	sleep .1
+done < <(jq -r '.data[] | [._id,.ip,.name] | @tsv' "$DEVICES")
+

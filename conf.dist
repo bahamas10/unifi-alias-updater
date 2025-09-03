@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+
+# set these to match your environment
+HOST='https://unifi.local' # or use the IP address
+USER='username' # change me
+PASS='password' # change me
+SITE='default'
+
+# set these to change where the temporary and auth files are stored
+COOKIES='cookies.txt'
+HEADERS='headers.txt'
+DEVICES='devices.json'
