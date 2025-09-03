@@ -33,10 +33,10 @@ update-name() {
 	body=$(jq -n --arg name "$name" '{"name":$name}')
 
 	curl -sSk -b "$COOKIES" -H 'Content-Type: application/json' \
-		-H "X-CSRF-Token: $CSRF_TOKEN" \
-		-H 'X-Requested-With: XMLHttpRequest' \
-		-d "$body" \
-		"$HOST/proxy/network/api/s/$SITE/upd/user/$id" > /dev/null || return 1
+	    -H "X-CSRF-Token: $CSRF_TOKEN" \
+	    -H 'X-Requested-With: XMLHttpRequest' \
+	    -d "$body" \
+	    "$HOST/proxy/network/api/s/$SITE/upd/user/$id" > /dev/null || return 1
 
 	echo done
 }
@@ -62,7 +62,7 @@ fi
 # we have the cookies and the CSRF token - we can authenticate requests now
 
 # get all devices
-echo -n "pulling all devices from $HOST...  "
+echo -n "pulling all devices from $HOST... "
 curl -sSk -b "$COOKIES" \
     "$HOST/proxy/network/api/s/$SITE/stat/sta" -o "$DEVICES" || exit 1
 echo "done: written to $DEVICES"

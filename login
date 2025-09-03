@@ -16,9 +16,9 @@ fi
 
 # construct the login endpoint body
 body=$(jq -n \
-	--arg user "$USER" \
-	--arg pass "$PASS" \
-	'{"username":$user,"password":$pass}'
+    --arg user "$USER" \
+    --arg pass "$PASS" \
+    '{"username":$user,"password":$pass}'
 )
 
 echo "logging in to $HOST as $USER"
